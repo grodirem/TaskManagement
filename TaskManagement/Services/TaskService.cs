@@ -12,9 +12,9 @@ public class TaskService
         _taskRepository = taskRepository;
     }
 
-    public async Task<Tasks> CreateTaskAsync(string title, string? description = null)
+    public async Task<Tasks> CreateTaskAsync(string title, string description)
     {
-        var task = new Tasks
+        var newTask = new Tasks
         {
             Title = title,
             Description = description,
@@ -22,8 +22,8 @@ public class TaskService
             CreatedAt = DateTime.Now
         };
 
-        await _taskRepository.Create(task);
-        return task;
+        await _taskRepository.Create(newTask);
+        return newTask;
     }
 
     public async Task<List<Tasks>> GetAllTasksAsync()
@@ -31,23 +31,26 @@ public class TaskService
         return await _taskRepository.GetAll();
     }
 
-    public async Task<Tasks> GetTaskByIdAsync(int id)
+    public async Task<Tasks?> GetTaskByIdAsync(int id)
     {
         return await _taskRepository.GetById(id);
     }
 
-    public async Task UpdateTaskAsync(int id, string title, string? description, bool isCompleted)
+    public async Task<bool> UpdateTaskAsync(int id, string title, string description, bool isCompleted)
     {
-        var task = await _taskRepository.GetById(id);
-        task.Title = title;
-        task.Description = description;
-        task.IsCompleted = isCompleted;
+        var existing = await _taskRepository.GetById(id);
+        if (existing == null)
+            return false;
 
-        await _taskRepository.Update(task);
+        existing.Title = title;
+        existing.Description = description;
+        existing.IsCompleted = isCompleted;
+
+        return await _taskRepository.Update(existing);
     }
 
-    public async Task DeleteTaskAsync(int id)
+    public async Task<bool> DeleteTaskAsync(int id)
     {
-        await _taskRepository.Delete(id);
+        return await _taskRepository.Delete(id);
     }
 }

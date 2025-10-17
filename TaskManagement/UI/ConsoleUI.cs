@@ -1,4 +1,5 @@
-﻿using TaskManagement.Services;
+﻿using TaskManagement.Enums;
+using TaskManagement.Services;
 
 namespace TaskManagement.UI;
 
@@ -18,39 +19,46 @@ public class ConsoleUI
         while (!exit)
         {
             Console.Clear();
-            Console.WriteLine("1. Create Task");
-            Console.WriteLine("2. View All Tasks");
-            Console.WriteLine("3. View Task by ID");
-            Console.WriteLine("4. Update Task");
-            Console.WriteLine("5. Delete Task");
-            Console.WriteLine("0. Exit\n");
+            Console.WriteLine($"{(int)MenuOption.CreateTask}. Create Task");
+            Console.WriteLine($"{(int)MenuOption.ViewAllTasks}. View All Tasks");
+            Console.WriteLine($"{(int)MenuOption.ViewTaskById}. View Task by ID");
+            Console.WriteLine($"{(int)MenuOption.UpdateTask}. Update Task");
+            Console.WriteLine($"{(int)MenuOption.DeleteTask}. Delete Task");
+            Console.WriteLine($"{(int)MenuOption.Exit}. Exit\n");
             Console.Write("Select an option: ");
 
-            string? choice = Console.ReadLine();
+            string? input = Console.ReadLine();
 
-            switch (choice)
+            if (int.TryParse(input, out int optionValue) &&
+                Enum.IsDefined(typeof(MenuOption), optionValue))
             {
-                case "1":
-                    await CreateTaskAsync();
-                    break;
-                case "2":
-                    await ViewAllTasksAsync();
-                    break;
-                case "3":
-                    await ViewTaskByIdAsync();
-                    break;
-                case "4":
-                    await UpdateTaskAsync();
-                    break;
-                case "5":
-                    await DeleteTaskAsync();
-                    break;
-                case "0":
-                    exit = true;
-                    break;
-                default:
-                    Console.WriteLine("Invalid option. Try again.");
-                    break;
+                var option = (MenuOption)optionValue;
+
+                switch (option)
+                {
+                    case MenuOption.CreateTask:
+                        await CreateTaskAsync();
+                        break;
+                    case MenuOption.ViewAllTasks:
+                        await ViewAllTasksAsync();
+                        break;
+                    case MenuOption.ViewTaskById:
+                        await ViewTaskByIdAsync();
+                        break;
+                    case MenuOption.UpdateTask:
+                        await UpdateTaskAsync();
+                        break;
+                    case MenuOption.DeleteTask:
+                        await DeleteTaskAsync();
+                        break;
+                    case MenuOption.Exit:
+                        exit = true;
+                        break;
+                }
+            }
+            else
+            {
+                Console.WriteLine("Invalid option. Try again.");
             }
 
             if (!exit)
@@ -60,6 +68,7 @@ public class ConsoleUI
             }
         }
     }
+
 
     private async Task CreateTaskAsync()
     {
@@ -98,14 +107,21 @@ public class ConsoleUI
             try
             {
                 var task = await _taskService.GetTaskByIdAsync(id);
+
+                if (task == null)
+                {
+                    Console.WriteLine("Task not found.");
+                    return;
+                }
+
                 Console.WriteLine($"\nID: {task.Id}");
                 Console.WriteLine($"Title: {task.Title}");
                 Console.WriteLine($"Description: {task.Description}");
                 Console.WriteLine($"Completed: {task.IsCompleted}");
             }
-            catch
+            catch (Exception ex)
             {
-                Console.WriteLine("Task not found.");
+                Console.WriteLine($"Error has appeared during task searching: {ex.Message}");
             }
         }
         else
@@ -117,29 +133,32 @@ public class ConsoleUI
     private async Task UpdateTaskAsync()
     {
         Console.Write("Enter Task ID to update: ");
-        if (int.TryParse(Console.ReadLine(), out int id))
-        {
-            Console.Write("Enter new title: ");
-            string title = Console.ReadLine() ?? "";
-            Console.Write("Enter new description: ");
-            string description = Console.ReadLine() ?? "";
-            Console.Write("Is completed? (y/n): ");
-            bool isCompleted = Console.ReadLine()?.Trim().ToLower() == "y";
-
-            try
-            {
-                await _taskService.UpdateTaskAsync(id, title, description, isCompleted);
-                Console.WriteLine("Task updated successfully.");
-            }
-            catch
-            {
-                Console.WriteLine("Task not found or update failed.");
-            }
-        }
-        else
+        if (!int.TryParse(Console.ReadLine(), out int id))
         {
             Console.WriteLine("Invalid ID format.");
+            return;
         }
+
+        var existingTask = await _taskService.GetTaskByIdAsync(id);
+        if (existingTask == null)
+        {
+            Console.WriteLine("Task not found.");
+            return;
+        }
+
+        Console.Write("Enter new title: ");
+        string title = Console.ReadLine() ?? "";
+        Console.Write("Enter new description: ");
+        string description = Console.ReadLine() ?? "";
+        Console.Write("Is completed? (y/n): ");
+        bool isCompleted = Console.ReadLine()?.Trim().ToLower() == "y";
+
+        bool success = await _taskService.UpdateTaskAsync(id, title, description, isCompleted);
+
+        if (success)
+            Console.WriteLine("Task updated successfully.");
+        else
+            Console.WriteLine("Task update failed.");
     }
 
     private async Task DeleteTaskAsync()
@@ -147,19 +166,18 @@ public class ConsoleUI
         Console.Write("Enter Task ID to delete: ");
         if (int.TryParse(Console.ReadLine(), out int id))
         {
-            try
-            {
-                await _taskService.DeleteTaskAsync(id);
+            bool success = await _taskService.DeleteTaskAsync(id);
+
+            if (success)
                 Console.WriteLine("Task deleted successfully.");
-            }
-            catch
-            {
-                Console.WriteLine("Task not found or delete failed.");
-            }
+            else
+                Console.WriteLine("Task not found.");
         }
         else
         {
             Console.WriteLine("Invalid ID format.");
         }
     }
+
+
 }
